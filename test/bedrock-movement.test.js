@@ -68,6 +68,8 @@ function simulate (world, control, ticks, setup) {
   return { bot, maxY }
 }
 
+const vine = new Block(registry.blocksByName.vine.id, 0, 0)
+
 const noControl = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false }
 const flat = worldFrom(null)
 
@@ -127,5 +129,20 @@ describe('bedrock physics', function () {
     const { bot } = simulate(stepped, { ...noControl, forward: true }, 40)
     assert.ok(bot.entity.position.y > 65.4, `should step up onto the slab (y=${bot.entity.position.y.toFixed(2)})`)
     assert.ok(bot.entity.position.z < 0, 'should travel over the slab')
+  })
+
+  it('climbs a vine by jumping, with nothing to walk into', function () {
+    // A column of vines hanging in the open: no block beside it to collide with, so only the jump lifts the player.
+    const world = worldFrom(null)
+    const base = world.getBlock
+    world.getBlock = pos => {
+      if (Math.floor(pos.x) === 0 && Math.floor(pos.z) === 0 && pos.y >= 65 && pos.y < 75) {
+        vine.position = new Vec3(0, Math.floor(pos.y), 0)
+        return vine
+      }
+      return base(pos)
+    }
+    const { bot } = simulate(world, { ...noControl, jump: true }, 30)
+    assert.ok(bot.entity.position.y > 68, `the player rose up the vine: y ${bot.entity.position.y}`)
   })
 })

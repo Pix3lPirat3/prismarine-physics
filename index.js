@@ -609,8 +609,9 @@ function Physics (mcData, world) {
 
       moveEntity(entity, world, vel.x, vel.y, vel.z)
 
+      // Bedrock's data names no Java version, so it is asked by edition: a Bedrock player climbs by jumping too.
       if (isOnLadder(world, pos) && (entity.isCollidedHorizontally ||
-        (supportFeature('climbUsingJump') && entity.control.jump))) {
+        ((isBedrock || supportFeature('climbUsingJump')) && entity.control.jump))) {
         vel.y = physics.ladderClimbSpeed // climb ladder
       }
 
