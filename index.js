@@ -118,15 +118,10 @@ function Physics (mcData, world) {
     throw new Error('No liquid gravity settings, have you made sure the liquid gravity features are up to date?')
   }
 
-  if (isBedrock) {
-    // Bedrock movement constants. Bedrock's movement math differs from Java in detail, but tuning the ground speed so
-    // this (Java) model reproduces vanilla Bedrock cruise matches walk/sprint to within ~0.3%: measured from a real
-    // 1.26.51 client, walk ~2.75 b/s and sprint ~5.87 b/s. playerSpeed/sprintSpeed are fitted to hit those terminal
-    // speeds in this engine (verified by offline terminal-velocity measurement); a full Bedrock movement model (accel
-    // curve, air control) is a follow-up. Gravity/jump already match Bedrock.
-    physics.playerSpeed = 0.0637
-    physics.sprintSpeed = 1.133
-  }
+  // Bedrock walks and sprints on the ground at Java's speeds (playerSpeed 0.1, sprinting 30% more): with these a
+  // Bedrock Dedicated Server (1.26.60), which steps the player itself from each tick's keys, sends no correction
+  // over 100 ticks of walking or of sprinting on flat ground. With slower walking (2.75 blocks a second) and faster
+  // sprinting it had the player ahead of the bot and put the bot forward over half a block about once a second.
 
   function getPlayerBB (pos) {
     const w = physics.playerHalfWidth

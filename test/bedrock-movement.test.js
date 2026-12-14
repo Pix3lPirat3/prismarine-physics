@@ -85,9 +85,9 @@ describe('bedrock physics', function () {
     assert.ok(Math.abs(bot.entity.position.y - 65) < 1e-6, 'y unchanged on flat ground')
   })
 
-  it('reaches vanilla Bedrock terminal walk/sprint speed', function () {
-    // Bedrock constants are tuned so the engine's terminal cruise matches a real 1.26.51 client: walk 2.75 b/s,
-    // sprint 5.87 b/s. Measure terminal speed (average of the last 20 of 100 ticks, past the acceleration ramp).
+  it('walks and sprints on the ground at the speeds a Bedrock server steps a player at', function () {
+    // 4.32 blocks a second walking and 5.61 sprinting, as on Java: a Bedrock Dedicated Server agrees with these
+    // tick for tick. Measured at full speed (the average of the last 20 of 100 ticks).
     const terminal = (sprint) => {
       const bot = fakePlayer()
       const physics = Physics(registry, flat)
@@ -102,9 +102,8 @@ describe('bedrock physics', function () {
     }
     const walk = terminal(false)
     const sprint = terminal(true)
-    assert.ok(Math.abs(walk - 2.75) < 0.06, `walk terminal ~2.75 b/s (got ${walk.toFixed(3)})`)
-    assert.ok(Math.abs(sprint - 5.87) < 0.12, `sprint terminal ~5.87 b/s (got ${sprint.toFixed(3)})`)
-    assert.ok(sprint / walk > 2.0 && sprint / walk < 2.2, `Bedrock sprint is ~2.13x walk (got ${(sprint / walk).toFixed(2)}x)`)
+    assert.ok(Math.abs(walk - 4.317) < 0.02, `walks at about 4.32 blocks a second (got ${walk.toFixed(3)})`)
+    assert.ok(Math.abs(sprint - 5.612) < 0.02, `sprints at about 5.61 blocks a second (got ${sprint.toFixed(3)})`)
   })
 
   it('jumps to roughly vanilla height', function () {
