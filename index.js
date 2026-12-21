@@ -453,7 +453,12 @@ function Physics (mcData, world) {
     vel.z += forward * cos - strafe * sin
   }
 
-  const climbableTrapdoorFeature = supportFeature('climbableTrapdoor')
+  // Bedrock's data names no Java version, so it is asked by edition: Bedrock climbs an open trapdoor above a ladder too.
+  const climbableTrapdoorFeature = isBedrock || supportFeature('climbableTrapdoor')
+  // Bedrock gives a trapdoor's `direction` and a ladder's `facing_direction` as numbers; these are the Java facings
+  // they match (the side of the cell the hatch or the ladder lies against)
+  const bedrockTrapdoorFacing = ['east', 'west', 'south', 'north']
+  const bedrockLadderFacing = [null, null, 'north', 'south', 'west', 'east']
   function isOnLadder (world, pos) {
     const block = world.getBlock(pos)
     if (!block) { return false }
@@ -467,9 +472,16 @@ function Physics (mcData, world) {
     if (climbableTrapdoorFeature && trapdoorIds.has(block.type)) {
       const blockBelow = world.getBlock(pos.offset(0, -1, 0))
       if (blockBelow.type !== ladderId) { return false } // condition 1.
-      const blockProperties = block._properties
-      if (!blockProperties.open) { return false } // condition 2.
-      if (blockProperties.facing !== blockBelow.getProperties().facing) { return false } // condition 3
+      const hatch = block.getProperties()
+      const ladder = blockBelow.getProperties()
+      if (isBedrock) {
+        // Bedrock names the state `open_bit` and `direction` on the trapdoor, `facing_direction` on the ladder
+        if (!Number(hatch.open_bit)) { return false } // condition 2.
+        if (bedrockTrapdoorFacing[hatch.direction] !== bedrockLadderFacing[ladder.facing_direction]) { return false } // condition 3
+        return true
+      }
+      if (!hatch.open) { return false } // condition 2.
+      if (hatch.facing !== ladder.facing) { return false } // condition 3
       return true
     }
 
