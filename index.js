@@ -172,9 +172,42 @@ function Physics (mcData, world) {
     pos.y += dy
   }
 
+  // How far into the side of a block box a Bedrock player may be found and still be set back on its face.
+  const SIDE_SETTLE = 0.01
+
+  // A Bedrock player whose box is a hair into the side of a block box, where the server or rounding left it, is set
+  // back on that face. The collision passes stop a box only at a face it has not yet crossed, so a player left inside
+  // a box would pass on through it and catch on the boxes above: walking into a ladder's plate it would slide to the
+  // wall behind and wedge there, where it should collide with the plate and climb.
+  function settleOutOfSides (world, pos) {
+    for (const axis of ['x', 'z']) {
+      const playerBB = getPlayerBB(pos)
+      for (const blockBB of getSurroundingBBs(world, playerBB)) {
+        if (!blockBB.intersects(playerBB)) continue
+        const overlapY = Math.min(playerBB.maxY, blockBB.maxY) - Math.max(playerBB.minY, blockBB.minY)
+        const other = axis === 'x' ? 'Z' : 'X'
+        const overlapOther = Math.min(playerBB['max' + other], blockBB['max' + other]) - Math.max(playerBB['min' + other], blockBB['min' + other])
+        if (overlapY <= SIDE_SETTLE || overlapOther <= SIDE_SETTLE) continue
+        const A = axis.toUpperCase()
+        const intoMax = playerBB['max' + A] - blockBB['min' + A] // the player's far side is in the box's near face
+        const intoMin = blockBB['max' + A] - playerBB['min' + A] // the player's near side is in the box's far face
+        let shift = 0
+        if (intoMax > 0 && intoMax <= SIDE_SETTLE && intoMax < intoMin) shift = -intoMax
+        else if (intoMin > 0 && intoMin <= SIDE_SETTLE && intoMin < intoMax) shift = intoMin
+        if (shift === 0) continue
+        const moved = playerBB.clone().offset(axis === 'x' ? shift : 0, 0, axis === 'z' ? shift : 0)
+        if (getSurroundingBBs(world, moved).some(bb => bb.intersects(moved) && !bb.intersects(playerBB))) continue
+        pos[axis] += shift
+        break
+      }
+    }
+  }
+
   function moveEntity (entity, world, dx, dy, dz) {
     const vel = entity.vel
     const pos = entity.pos
+
+    if (isBedrock) settleOutOfSides(world, pos)
 
     if (entity.isInWeb) {
       dx *= 0.25
