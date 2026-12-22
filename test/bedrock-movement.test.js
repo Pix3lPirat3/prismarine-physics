@@ -128,4 +128,31 @@ describe('bedrock physics', function () {
     assert.ok(bot.entity.position.y > 65.4, `should step up onto the slab (y=${bot.entity.position.y.toFixed(2)})`)
     assert.ok(bot.entity.position.z < 0, 'should travel over the slab')
   })
+
+  // A ladder on the far side of the player's own cell, with a trunk behind it: the ladder's plate is the
+  // last 0.1875 of the cell, and forward (-z) walks into it.
+  function ladderWorld () {
+    const base = worldFrom(null)
+    return {
+      getBlock (pos) {
+        const x = Math.floor(pos.x); const y = Math.floor(pos.y); const z = Math.floor(pos.z)
+        if (x === 0 && y >= 65 && y < 75 && z === 0) {
+          return { type: registry.blocksByName.ladder.id, name: 'ladder', position: new Vec3(x, y, z), shapes: [[0, 0, 0, 1, 1, 0.1875]], boundingBox: 'block', metadata: 0, getProperties: () => ({}) }
+        }
+        if (x === 0 && y >= 65 && y < 75 && z === -1) {
+          stone.position = new Vec3(x, y, z)
+          return stone
+        }
+        return base.getBlock(pos)
+      }
+    }
+  }
+
+  for (const [label, z] of [['standing on the plate', 0.4875], ['a hair into the plate', 0.4870]]) {
+    it(`climbs a ladder it walks into from ${label}`, function () {
+      const { bot } = simulate(ladderWorld(), { ...noControl, forward: true }, 40, b => { b.entity.position = new Vec3(0.5, 65, z) })
+      assert.ok(bot.entity.position.y > 68, `the player went up the ladder: y ${bot.entity.position.y.toFixed(3)}, z ${bot.entity.position.z.toFixed(4)}`)
+      assert.ok(bot.entity.position.z >= 0.4875 - 1e-7, `the player stays out of the plate: z ${bot.entity.position.z.toFixed(4)}`)
+    })
+  }
 })
