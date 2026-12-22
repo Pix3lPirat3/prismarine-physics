@@ -128,4 +128,35 @@ describe('bedrock physics', function () {
     assert.ok(bot.entity.position.y > 65.4, `should step up onto the slab (y=${bot.entity.position.y.toFixed(2)})`)
     assert.ok(bot.entity.position.z < 0, 'should travel over the slab')
   })
+
+  // On anything climbable a falling player is held to the ladder's slow descent, so one tick of falling tells climbable
+  // from not.
+  function fallThrough (name) {
+    const block = new Block(registry.blocksByName[name].id, 0, 0)
+    const world = worldFrom(null)
+    const base = world.getBlock
+    world.getBlock = pos => {
+      const at = pos.floored()
+      if (at.x !== 0 || at.z !== 0 || at.y < 65) return base(pos)
+      block.position = at
+      return block
+    }
+    const { bot } = simulate(world, noControl, 1, b => {
+      b.entity.position = new Vec3(0.5, 70.5, 0.5)
+      b.entity.velocity = new Vec3(0, -0.5, 0)
+      b.entity.onGround = false
+    })
+    return bot.entity.velocity.y
+  }
+
+  // By Bedrock's own names: cave vines with berries are blocks of their own there, and the nether vines one block each.
+  for (const name of ['ladder', 'vine', 'scaffolding', 'cave_vines', 'cave_vines_body_with_berries', 'cave_vines_head_with_berries', 'weeping_vines', 'twisting_vines']) {
+    it(`holds a falling player on ${name}`, function () {
+      assert.ok(fallThrough(name) > -0.27, `not climbable: vy ${fallThrough(name)}`)
+    })
+  }
+
+  it('lets a player fall through a plant that is no vine', function () {
+    assert.ok(fallThrough('short_grass') < -0.5, `vy ${fallThrough('short_grass')}`)
+  })
 })

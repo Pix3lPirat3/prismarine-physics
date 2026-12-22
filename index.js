@@ -38,6 +38,13 @@ function Physics (mcData, world) {
   const ladderId = blocksByName.ladder.id
   const vineId = blocksByName.vine.id
   const scaffoldingId = blocksByName.scaffolding ? blocksByName.scaffolding.id : -1 // 1.14+
+  // The other vines a Bedrock player climbs. Cave vines with berries are blocks of their own there.
+  const bedrockVineIds = new Set()
+  if (isBedrock) {
+    for (const name of ['cave_vines', 'cave_vines_body_with_berries', 'cave_vines_head_with_berries', 'weeping_vines', 'twisting_vines']) {
+      if (blocksByName[name]) bedrockVineIds.add(blocksByName[name].id)
+    }
+  }
 
   // NOTE: Copper trapdoors is coming in 1.21.
   const trapdoorIds = new Set()
@@ -459,6 +466,7 @@ function Physics (mcData, world) {
     if (!block) { return false }
     if (block.type === ladderId || block.type === vineId) { return true }
     if (scaffoldingId !== -1 && block.type === scaffoldingId) { return true }
+    if (bedrockVineIds.has(block.type)) { return true }
 
     // Since 1.9, when a trapdoor satisfies the following conditions, it also becomes climbable:
     //  1. The trapdoor is placed directly above a ladder.
