@@ -128,4 +128,37 @@ describe('bedrock physics', function () {
     assert.ok(bot.entity.position.y > 65.4, `should step up onto the slab (y=${bot.entity.position.y.toFixed(2)})`)
     assert.ok(bot.entity.position.z < 0, 'should travel over the slab')
   })
+
+  // Scaffolding three blocks high under the player's column and the ones north of it.
+  const scaffolding = new Block(registry.blocksByName.scaffolding.id, 0, 0)
+  const scaffold = {
+    getBlock (pos) {
+      const at = pos.floored()
+      const b = at.y < 65 ? stone : at.y < 68 && at.x === 0 && at.z <= 0 && at.z > -4 ? scaffolding : air
+      b.position = at
+      return b
+    }
+  }
+  const onTop = b => { b.entity.position = new Vec3(0.5, 68, 0.5) }
+
+  it('stands on top of scaffolding, and walks along it', function () {
+    const still = simulate(scaffold, { ...noControl }, 40, onTop).bot.entity
+    assert.strictEqual(still.position.y, 68)
+    assert.strictEqual(still.onGround, true)
+    const walked = simulate(scaffold, { ...noControl, forward: true }, 20, onTop).bot.entity
+    assert.ok(walked.position.z < -1, `walks (z=${walked.position.z.toFixed(2)})`)
+    assert.strictEqual(walked.position.y, 68)
+  })
+
+  // Watched on a Bedrock Dedicated Server (1.26.71): it takes the player down 0.15 a tick.
+  it('climbs down through scaffolding by sneaking', function () {
+    const down = simulate(scaffold, { ...noControl, sneak: true }, 11, onTop).bot.entity.position.y
+    assert.ok(down < 66.6 && down > 66.3, `y=${down.toFixed(2)}`)
+    assert.strictEqual(simulate(scaffold, { ...noControl, sneak: true }, 40, onTop).bot.entity.position.y, 65)
+  })
+
+  it('lands on top of scaffolding', function () {
+    const { bot } = simulate(scaffold, { ...noControl }, 40, b => { b.entity.position = new Vec3(0.5, 70, 0.5); b.entity.onGround = false })
+    assert.strictEqual(bot.entity.position.y, 68)
+  })
 })
