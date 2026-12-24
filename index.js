@@ -139,7 +139,8 @@ function Physics (mcData, world) {
     pos.z = bb.minZ + physics.playerHalfWidth
   }
 
-  function getSurroundingBBs (world, queryBB) {
+  // `player`, a PlayerState, is given for what holds up that player: see the scaffolding below.
+  function getSurroundingBBs (world, queryBB, player = null) {
     const surroundingBBs = []
     const cursor = new Vec3(0, 0, 0)
     for (cursor.y = Math.floor(queryBB.minY) - 1; cursor.y <= Math.floor(queryBB.maxY); cursor.y++) {
@@ -152,6 +153,11 @@ function Physics (mcData, world) {
               const blockBB = new AABB(shape[0], shape[1], shape[2], shape[3], shape[4], shape[5])
               blockBB.offset(blockPos.x, blockPos.y, blockPos.z)
               surroundingBBs.push(blockBB)
+            }
+            // Scaffolding is open to a player inside it and holds up one who stands on top, until that player sneaks to
+            // climb down. Java's data gives it a shape; Bedrock's gives it none, since it depends on the player.
+            if (isBedrock && player && block.type === scaffoldingId && !player.control.sneak && player.pos.y >= blockPos.y + 1 - 1e-5) {
+              surroundingBBs.push(new AABB(0, 0.875, 0, 1, 1, 1).offset(blockPos.x, blockPos.y, blockPos.z))
             }
           }
         }
@@ -222,7 +228,7 @@ function Physics (mcData, world) {
 
     let playerBB = getPlayerBB(pos)
     const queryBB = playerBB.clone().extend(dx, dy, dz)
-    const surroundingBBs = getSurroundingBBs(world, queryBB)
+    const surroundingBBs = getSurroundingBBs(world, queryBB, entity)
     const oldBB = playerBB.clone()
 
     for (const blockBB of surroundingBBs) {
@@ -251,7 +257,7 @@ function Physics (mcData, world) {
 
       dy = physics.stepHeight
       const queryBB = oldBB.clone().extend(oldVelX, dy, oldVelZ)
-      const surroundingBBs = getSurroundingBBs(world, queryBB)
+      const surroundingBBs = getSurroundingBBs(world, queryBB, entity)
 
       const BB1 = oldBB.clone()
       const BB2 = oldBB.clone()
@@ -604,7 +610,9 @@ function Physics (mcData, world) {
       if (isOnLadder(world, pos)) {
         vel.x = math.clamp(-physics.ladderMaxSpeed, vel.x, physics.ladderMaxSpeed)
         vel.z = math.clamp(-physics.ladderMaxSpeed, vel.z, physics.ladderMaxSpeed)
-        vel.y = Math.max(vel.y, entity.control.sneak ? 0 : -physics.ladderMaxSpeed)
+        // Sneaking holds a player on a ladder; on scaffolding it is how a player climbs down.
+        const holds = entity.control.sneak && !(isBedrock && world.getBlock(pos).type === scaffoldingId)
+        vel.y = Math.max(vel.y, holds ? 0 : -physics.ladderMaxSpeed)
       }
 
       moveEntity(entity, world, vel.x, vel.y, vel.z)
