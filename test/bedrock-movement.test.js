@@ -68,6 +68,8 @@ function simulate (world, control, ticks, setup) {
   return { bot, maxY }
 }
 
+const vine = new Block(registry.blocksByName.vine.id, 0, 0)
+
 const noControl = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false }
 const flat = worldFrom(null)
 
@@ -127,5 +129,66 @@ describe('bedrock physics', function () {
     const { bot } = simulate(stepped, { ...noControl, forward: true }, 40)
     assert.ok(bot.entity.position.y > 65.4, `should step up onto the slab (y=${bot.entity.position.y.toFixed(2)})`)
     assert.ok(bot.entity.position.z < 0, 'should travel over the slab')
+  })
+
+  // A ladder, or another block to climb, five high in the player's own cell. Runs the keys of each leg
+  // ([keys, ticks]), and returns how far the player moved up or down in every tick.
+  function onLadder (legs, ladder = Block.fromProperties('ladder', { facing_direction: 2 }, 0)) {
+    const world = worldFrom(null)
+    const base = world.getBlock
+    world.getBlock = pos => {
+      const at = pos.floored()
+      if (at.x !== 0 || at.z !== 0 || at.y < 65 || at.y >= 70) return base(pos)
+      ladder.position = at
+      return ladder
+    }
+    const bot = fakePlayer()
+    const physics = Physics(registry, world)
+    const steps = []
+    for (const [keys, ticks] of legs) {
+      const state = new PlayerState(bot, { ...noControl, ...keys })
+      for (let t = 0; t < ticks; t++) {
+        const before = state.pos.y
+        physics.simulatePlayer(state, world).apply(bot)
+        steps.push(Number((state.pos.y - before).toFixed(3)))
+      }
+    }
+    return steps
+  }
+
+  // The steps are the ones a Bedrock Dedicated Server (1.26.70) had the player take for the same keys.
+  it('climbs a ladder 0.2 a tick, and coasts on past its top', function () {
+    const steps = onLadder([[{ jump: true }, 30]])
+    assert.deepStrictEqual(steps.slice(0, 5), [0.42, 0.2, 0.2, 0.2, 0.2])
+    const top = steps.indexOf(0.118)
+    assert.ok(top > 20, `climbs to the top: ${steps}`)
+    assert.ok(steps.slice(1, top).every(step => step === 0.2), `${steps}`)
+    assert.deepStrictEqual(steps.slice(top, top + 3), [0.118, 0.037, -0.042])
+  })
+
+  it('stops on a ladder when it sneaks, and slides down 0.2 a tick when it lets go', function () {
+    const steps = onLadder([[{ jump: true }, 10], [{ sneak: true }, 6], [{}, 6]])
+    assert.deepStrictEqual(steps.slice(10), [0.118, 0.037, 0, 0, 0, 0, -0.078, -0.155, -0.2, -0.2, -0.2, -0.2])
+  })
+
+  it('goes up scaffolding 0.15 a tick, and up a vine as up a ladder', function () {
+    const up = name => onLadder([[{ jump: true }, 10]], new Block(registry.blocksByName[name].id, 0, 0)).slice(1)
+    assert.ok(up('scaffolding').every(step => step === 0.15), `${up('scaffolding')}`)
+    assert.ok(up('vine').every(step => step === 0.2), `${up('vine')}`)
+  })
+
+  it('climbs a vine by jumping, with nothing to walk into', function () {
+    // A column of vines hanging in the open: no block beside it to collide with, so only the jump lifts the player.
+    const world = worldFrom(null)
+    const base = world.getBlock
+    world.getBlock = pos => {
+      if (Math.floor(pos.x) === 0 && Math.floor(pos.z) === 0 && pos.y >= 65 && pos.y < 75) {
+        vine.position = new Vec3(0, Math.floor(pos.y), 0)
+        return vine
+      }
+      return base(pos)
+    }
+    const { bot } = simulate(world, { ...noControl, jump: true }, 30)
+    assert.ok(bot.entity.position.y > 68, `the player rose up the vine: y ${bot.entity.position.y}`)
   })
 })

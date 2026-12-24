@@ -604,12 +604,20 @@ function Physics (mcData, world) {
       if (isOnLadder(world, pos)) {
         vel.x = math.clamp(-physics.ladderMaxSpeed, vel.x, physics.ladderMaxSpeed)
         vel.z = math.clamp(-physics.ladderMaxSpeed, vel.z, physics.ladderMaxSpeed)
-        vel.y = Math.max(vel.y, entity.control.sneak ? 0 : -physics.ladderMaxSpeed)
+        // Bedrock has one speed for up and down: the climbing speed on a ladder or a vine, a slower one on scaffolding.
+        const onScaffolding = world.getBlock(pos).type === scaffoldingId
+        const speed = isBedrock && !onScaffolding ? physics.ladderClimbSpeed : physics.ladderMaxSpeed
+        vel.y = Math.max(vel.y, entity.control.sneak ? 0 : -speed)
+        // A Bedrock player climbs with the whole of that speed: it is what this tick moves by, and gravity comes after.
+        // On Java it is set once the player has moved, and gravity takes its part before the next tick. A jump off the
+        // ground keeps its own speed for its first tick.
+        const jumpsOff = entity.onGround && entity.control.jump
+        if (isBedrock && !jumpsOff && (entity.isCollidedHorizontally || entity.control.jump)) vel.y = speed
       }
 
       moveEntity(entity, world, vel.x, vel.y, vel.z)
 
-      if (isOnLadder(world, pos) && (entity.isCollidedHorizontally ||
+      if (!isBedrock && isOnLadder(world, pos) && (entity.isCollidedHorizontally ||
         (supportFeature('climbUsingJump') && entity.control.jump))) {
         vel.y = physics.ladderClimbSpeed // climb ladder
       }
